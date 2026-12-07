@@ -1868,13 +1868,21 @@ function renderValue(){
   const hasEst=rows.some(r=>r.v&&r.v.est), ap=hasEst?'≈ ':'';
   const forSale=rows.filter(r=>r.b.shelf!=='keep'), keepN=rows.length-forSale.length;
   const earned=sold.reduce((s,b)=>s+(+b.soldFor||0),0);
+  /* utraceno vs. vyděláno: součet kupních cen, a férové srovnání jen u knih, kde jsou obě čísla */
+  const paid=rows.reduce((s,r)=>s+(+r.b.price||0),0), paidN=rows.filter(r=>paidKnown(r.b)).length;
+  const both=rows.filter(r=>r.v&&paidKnown(r.b)), bPaid=both.reduce((s,r)=>s+(+r.b.price||0),0), bPay=sumPay(both), bDiff=bPay-bPaid;
+  const soldK=sold.filter(paidKnown), sPaid=soldK.reduce((s,b)=>s+(+b.price||0),0), sGot=soldK.reduce((s,b)=>s+(+b.soldFor||0),0), sDiff=sGot-sPaid;
+  const pm=d=>d>0?`<b style="color:#3f8f52">+ ${money(d)}</b>`:d<0?`<b style="color:#c0392b">− ${money(-d)}</b>`:'<b>nastejno</b>';
   document.getElementById('valStats').innerHTML=[
     [ap+money(sumPay(rows)),'hodnota knihovny — dostala bys na ruku'],
     [ap+money(sumPay(forSale)),keepN?`z toho na prodej · ${keepN} si necháváš 💜`:'z toho na prodej'],
     [money(earned),`vyděláno prodejem · ${sold.length} ${sold.length===1?'kniha':sold.length>=2&&sold.length<=4?'knihy':'knih'}`],
+    [money(paid),`utraceno za knížky doma · kupní cenu ${paidN===rows.length?'mají všechny':'má '+paidN+' z '+rows.length}`],
     [exact+' / '+rows.length,'knih oceněno']
   ].map(([n,l])=>`<div class="stat"><div class="n" style="font-size:23px">${n}</div><div class="l">${l}</div></div>`).join('');
   document.getElementById('valNote').innerHTML=!paper.length?'':
+    (both.length?`<span style="display:block;font-size:13.5px;color:var(--ink);margin-bottom:5px">💰 U ${both.length} ${both.length===1?'knihy':'knih'}, kde je kupní i výkupní cena: utratila jsi <b>${money(bPaid)}</b>, dostala bys <b>${money(bPay)}</b> → ${pm(bDiff)}${bPaid?` (vrátí se ti ${Math.round(bPay/bPaid*100)} %)`:''}.</span>`
+      :rows.length?`<span style="display:block;margin-bottom:5px">💰 Srovnání utraceno vs. dostala bys se ukáže, jakmile bude mít aspoň jedna kniha kupní cenu i cenu z Knihobota.</span>`:'')+
     (none?`${none} ${none===1?'kniha nemá':'knih nemá'} cenu z Knihobota, takže se zatím nepočítá — doplníš ji přes <b>Ohodnotit knížky</b>. `:'')+
     'Knihobot cenu neprodané knihy postupně snižuje, ber to jako horní odhad.';
   document.getElementById('valChips').innerHTML=[['pay','💰 Nejvíc dostanu'],['rating','⭐ Nejhůř hodnocené'],['title','🔤 Podle názvu']]
@@ -1903,6 +1911,7 @@ function renderValue(){
     </tr>`).join('')}</tbody></table></div>`
     :(sold.length?'':'<div class="panel" style="text-align:center;color:var(--muted)">Zatím tu nic není — hodnota se počítá z knih se stavem <b>Přečteno</b> a zdrojem <b>Fyzická kniha</b>.</div>');
   document.getElementById('valSold').innerHTML=sold.length?`<h3 class="vh">💸 Prodáno — vyděláno ${money(earned)}</h3>
+    ${soldK.length?`<p class="vnote" style="margin:-4px 0 12px">Tyhle knihy tě stály <b>${money(sPaid)}</b>, dostala jsi <b>${money(sGot)}</b> → ${pm(sDiff)}${soldK.length<sold.length?` (počítáno z ${soldK.length} z ${sold.length}, u zbytku chybí kupní cena)`:''}.</p>`:''}
     <div class="tbl-wrap"><table style="min-width:520px">
     <thead><tr><th>Kniha</th><th>Zaplaceno</th><th>Prodáno za</th><th>Kdy</th></tr></thead>
     <tbody>${sold.map(b=>`<tr>${name(b)}
