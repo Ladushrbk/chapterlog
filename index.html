@@ -1872,12 +1872,14 @@ function renderValue(){
   const paid=rows.reduce((s,r)=>s+(+r.b.price||0),0), paidN=rows.filter(r=>paidKnown(r.b)).length;
   const both=rows.filter(r=>r.v&&paidKnown(r.b)), bPaid=both.reduce((s,r)=>s+(+r.b.price||0),0), bPay=sumPay(both), bDiff=bPay-bPaid;
   const soldK=sold.filter(paidKnown), sPaid=soldK.reduce((s,b)=>s+(+b.price||0),0), sGot=soldK.reduce((s,b)=>s+(+b.soldFor||0),0), sDiff=sGot-sPaid;
+  const spentAll=spentIn('all');   /* všechno kromě wishlistu: papír, e-booky, audio */
   const pm=d=>d>0?`<b style="color:#3f8f52">+ ${money(d)}</b>`:d<0?`<b style="color:#c0392b">− ${money(-d)}</b>`:'<b>nastejno</b>';
   document.getElementById('valStats').innerHTML=[
     [ap+money(sumPay(rows)),'hodnota knihovny — dostala bys na ruku'],
     [ap+money(sumPay(forSale)),keepN?`z toho na prodej · ${keepN} si necháváš 💜`:'z toho na prodej'],
     [money(earned),`vyděláno prodejem · ${sold.length} ${sold.length===1?'kniha':sold.length>=2&&sold.length<=4?'knihy':'knih'}`],
-    [money(paid),`utraceno za knížky doma · kupní cenu ${paidN===rows.length?'mají všechny':'má '+paidN+' z '+rows.length}`],
+    [money(spentAll.reduce((t,b)=>t+(+b.price||0),0)),`utraceno celkem za všechny knížky · ${spentAll.length} s cenou`],
+    [money(paid),`z toho za knížky doma · kupní cenu ${paidN===rows.length?'mají všechny':'má '+paidN+' z '+rows.length}`],
     [exact+' / '+rows.length,'knih oceněno']
   ].map(([n,l])=>`<div class="stat"><div class="n" style="font-size:23px">${n}</div><div class="l">${l}</div></div>`).join('');
   document.getElementById('valNote').innerHTML=!paper.length?'':
