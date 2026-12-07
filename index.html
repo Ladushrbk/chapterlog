@@ -1835,9 +1835,13 @@ function togglePrice(){
   i.placeholder=how==='gift'?'dárek — počítá se 0':how==='unknown'?'nevím — počítá se 0':'';
 }
 /* řádek na dlaždici: kolik stála a kolik by za ni bylo; u prodané výdělek / ztráta.
-   Jen u fyzických knih, které jsou (nebo byly) tvoje.                              */
+   „Dostala bys" jen u fyzických knih; e-book a audio ukazují jen zaplaceno.        */
 function cashLine(b){
-  if(b.source!=='Fyzická kniha'||b.status==='Wishlist'||b.shelf==='away')return '';
+  if(b.status==='Wishlist'||b.source==='Z knihovny')return '';
+  const paidHTML=x=>+x.price>0?'zaplaceno <b>'+paidTxt(x)+'</b>':paidTxt(x);
+  /* e-book a audiokniha: jen kolik stály, prodat se nedají */
+  if(b.source!=='Fyzická kniha')return paidTxt(b)?`<div class="cash">${paidHTML(b)}</div>`:'';
+  if(b.shelf==='away')return '';
   if(b.shelf==='sold'){
     const got=+b.soldFor||0;
     if(!paidKnown(b))return `<div class="cash">💸 prodáno za <b>${money(got)}</b></div>`;
@@ -1846,7 +1850,7 @@ function cashLine(b){
   }
   const v=valueOf(b), paid=paidTxt(b);
   if(!paid&&!v)return '';
-  return `<div class="cash">${paid?(+b.price>0?'zaplaceno <b>'+paid+'</b>':paid):''}${paid&&v?'<br>':''}${v?`dostala bys <b>${v.est?'~ ':''}${money(v.pay)}</b>`:''}</div>`;
+  return `<div class="cash">${paid?paidHTML(b):''}${paid&&v?'<br>':''}${v?`dostala bys <b>${v.est?'~ ':''}${money(v.pay)}</b>`:''}</div>`;
 }
 function toggleSold(){document.getElementById('fSoldFor').style.display=document.getElementById('i_shelf').value==='sold'?'':'none';}
 function valueBlock(b){
