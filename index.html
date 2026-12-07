@@ -1810,9 +1810,8 @@ function cols(obj,fmt){
    Počítají se přečtené fyzické knihy — ty, které máš doma a dají se prodat.
    U knihy se ukládá `sell` = cena, za kterou se prodává na Knihobotu.
    Knihobot vyplácí 60 % z prodejní ceny minus 29 Kč (knihobot.cz/jak-prodat-knihy).
-   Dokud kniha přesnou cenu nemá, ukazuje se odhad: Knihobot nasazuje knihy,
-   které jsou ještě v prodeji, zhruba na 60 % ceny nové.                          */
-const KB_SHARE=0.6, KB_FEE=29, KB_NEW=0.6;
+   Kniha bez zadané ceny z Knihobota se do hodnoty nepočítá — nic se neodhaduje.   */
+const KB_SHARE=0.6, KB_FEE=29;
 const payoutOf=s=>s>0?Math.max(0,Math.round(s*KB_SHARE-KB_FEE)):0;
 const sellFromPayout=p=>p>0?Math.round((p+KB_FEE)/KB_SHARE):0;
 /* Kde kniha je: '' = mám ji doma, keep = nikdy neprodám (do hodnoty se počítá),
@@ -1825,7 +1824,6 @@ const sellable=()=>db.books.filter(isSellable);
 const kbLink=b=>'https://knihobot.cz/p/q/'+encodeURIComponent((b.title+' '+b.author).trim());
 function valueOf(b){
   if(+b.sell>0)return {sell:+b.sell,pay:payoutOf(+b.sell),est:false};
-  if(+b.price>0){const s=Math.round(b.price*KB_NEW);return {sell:s,pay:payoutOf(s),est:true};}
   return null;
 }
 /* Za kolik kniha byla: částka, nebo „dostala jsem" / „nepamatuju si" (počítá se jako 0). */
@@ -1874,11 +1872,10 @@ function renderValue(){
     [ap+money(sumPay(rows)),'hodnota knihovny — dostala bys na ruku'],
     [ap+money(sumPay(forSale)),keepN?`z toho na prodej · ${keepN} si necháváš 💜`:'z toho na prodej'],
     [money(earned),`vyděláno prodejem · ${sold.length} ${sold.length===1?'kniha':sold.length>=2&&sold.length<=4?'knihy':'knih'}`],
-    [exact+' / '+rows.length,'knih oceněno přesně']
+    [exact+' / '+rows.length,'knih oceněno']
   ].map(([n,l])=>`<div class="stat"><div class="n" style="font-size:23px">${n}</div><div class="l">${l}</div></div>`).join('');
   document.getElementById('valNote').innerHTML=!paper.length?'':
-    (hasEst?'Čísla s <span class="vest">~</span> jsou odhad z ceny, za kterou jsi knihu koupila. Přesnou cenu doplníš přes <b>Ohodnotit knížky</b>. ':'')+
-    (none?`${none} ${none===1?'kniha nemá':'knih nemá'} žádnou cenu, takže se zatím nepočítá. `:'')+
+    (none?`${none} ${none===1?'kniha nemá':'knih nemá'} cenu z Knihobota, takže se zatím nepočítá — doplníš ji přes <b>Ohodnotit knížky</b>. `:'')+
     'Knihobot cenu neprodané knihy postupně snižuje, ber to jako horní odhad.';
   document.getElementById('valChips').innerHTML=[['pay','💰 Nejvíc dostanu'],['rating','⭐ Nejhůř hodnocené'],['title','🔤 Podle názvu']]
     .map(([k,l])=>`<button class="chip ${valSort===k?'on':''}" onclick="valSort='${k}';renderValue()">${l}</button>`).join('');
