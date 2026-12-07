@@ -104,6 +104,10 @@ html[data-theme="midnight"] .btn.danger,html[data-theme="academia"] .btn.danger{
 .card .meta2{font-size:11px;color:var(--muted);margin-top:2px;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 .card h4{font-family:var(--serif);font-size:14px;margin-top:9px;line-height:1.3}
 .card p{font-size:12px;color:var(--muted)}
+.card .cash{font-size:10.5px;color:var(--muted);margin-top:3px;line-height:1.45}
+.card .cash b{font-weight:600;color:var(--ink)}
+.card .cash .up{color:#3f8f52;font-weight:600}
+.card .cash .down{color:#c0392b;font-weight:600}
 .card .rate{font-size:11px;margin-top:2px;letter-spacing:1px}
 
 /* ---------- vyhledání knihy ---------- */
@@ -236,6 +240,10 @@ html[data-theme="midnight"] html[data-theme="midnight"] .srcgroup{margin-bottom:
 .vsum b{color:var(--accent);font-family:var(--serif);font-size:17px}
 .vnote{font-size:12.5px;color:var(--muted);margin:-12px 0 18px;line-height:1.55}
 .vest{color:var(--muted);font-style:italic}
+.vsel{padding:5px 8px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--bg);color:var(--ink);font-size:12.5px;max-width:170px}
+tr.vaway td{opacity:.42}
+tr.vaway td:nth-last-child(-n+2){opacity:1}
+.vh{font-family:var(--serif);font-size:18px;margin:26px 0 10px}
 @media(max-width:640px){.vrow{grid-template-columns:1fr 1fr}.vrow .vt{grid-column:1/-1}}
 
 /* ---------- table ---------- */
@@ -750,6 +758,7 @@ blockquote{border-left:3px solid var(--accent2);padding-left:13px;font-family:va
       <button class="btn primary" style="margin-left:auto" onclick="openValue()">💎 Ohodnotit knížky</button>
     </div>
     <div id="valList"></div>
+    <div id="valSold"></div>
   </section>
 
   <!-- SETTINGS -->
@@ -833,8 +842,13 @@ blockquote{border-left:3px solid var(--accent2);padding-left:13px;font-family:va
         <div class="f"><label>Stav</label><select id="i_status"></select></div>
         <div class="f"><label id="lblPages">Stran celkem</label><input id="i_pages" type="number" min="0"></div>
         <div class="f"><label id="lblPage">Aktuální strana</label><input id="i_page" type="number" min="0"></div>
-        <div class="f"><label>Cena</label><input id="i_price" type="number" min="0" step="1"></div>
+        <div class="f"><label>Cena</label><input id="i_price" type="number" min="0" step="1">
+          <select id="i_priceHow" onchange="togglePrice()" style="margin-top:6px">
+            <option value="">💰 Koupila jsem ji</option><option value="gift">🎁 Dostala jsem ji</option><option value="unknown">🤷 Nepamatuju si</option>
+          </select></div>
         <div class="f"><label>Cena na Knihobotu</label><input id="i_sell" type="number" min="0" step="1" placeholder="za kolik se tam prodává"></div>
+        <div class="f"><label>Kde kniha je</label><select id="i_shelf" onchange="toggleSold()"></select></div>
+        <div class="f" id="fSoldFor"><label>Prodáno za</label><input id="i_soldFor" type="number" min="0" step="1" placeholder="kolik jsi dostala"></div>
         <div class="f"><label>Začato</label><input id="i_start" type="date"></div>
         <div class="f"><label>Dokončeno</label><input id="i_finish" type="date">
           <span style="font-size:11.5px;color:var(--muted)">Nech prázdné u knih, které jsi četla dávno — nezapočítají se pak do letošního cíle.</span></div>
@@ -870,6 +884,19 @@ blockquote{border-left:3px solid var(--accent2);padding-left:13px;font-family:va
   <div class="modal">
     <div class="modal-hd"><h3 id="authorName">Autor</h3><button class="x" onclick="close_('mAuthor')">✕</button></div>
     <div class="modal-bd" id="authorBody"></div>
+  </div>
+</div>
+
+<!-- PRODÁNO -->
+<div class="overlay" id="mSold" onclick="if(event.target===this)closeSold()">
+  <div class="modal" style="max-width:440px">
+    <div class="modal-hd"><h3>💸 Prodáno</h3><button class="x" onclick="closeSold()">✕</button></div>
+    <div class="modal-bd">
+      <p style="font-size:13.5px;margin:0 0 12px" id="soldTitle"></p>
+      <div class="f wide"><label>Kolik jsi za ni dostala</label><input id="soldFor" type="number" min="0" step="1" inputmode="numeric" onkeydown="if(event.key==='Enter'){event.preventDefault();saveSold()}"></div>
+      <p style="font-size:12px;color:var(--muted);margin:10px 0 0;line-height:1.5">Kniha zmizí z hodnoty knihovny a částka se přičte k výdělku. Změnit to pak půjde jen v úpravě knihy.</p>
+    </div>
+    <div class="modal-ft"><button class="btn" onclick="closeSold()">Zrušit</button><button class="btn primary" onclick="saveSold()">Uložit ✦</button></div>
   </div>
 </div>
 
@@ -1267,7 +1294,7 @@ function cardHTML(b){
       <span class="badge" style="background:${STATUS_COLOR[b.status]||'#888'}">${esc(b.status)}</span>
       ${srcBadge(b)}</div>
     <h4>${esc(b.title)}</h4><p>${esc(b.author)}</p>
-    ${metaLine(b)}
+    ${metaLine(b)}${cashLine(b)}
     ${b.rating?`<div class="rate">${'⭐'.repeat(b.rating)}</div>`:''}</div>`;
 }
 
@@ -1788,7 +1815,12 @@ function cols(obj,fmt){
 const KB_SHARE=0.6, KB_FEE=29, KB_NEW=0.6;
 const payoutOf=s=>s>0?Math.max(0,Math.round(s*KB_SHARE-KB_FEE)):0;
 const sellFromPayout=p=>p>0?Math.round((p+KB_FEE)/KB_SHARE):0;
-const isSellable=b=>b.status==='Přečteno'&&b.source==='Fyzická kniha';
+/* Kde kniha je: '' = mám ji doma, keep = nikdy neprodám (do hodnoty se počítá),
+   away = nemám ji u sebe, typicky půjčená od někoho (nepočítá se, v seznamu je šedě),
+   sold = prodáno (nepočítá se do hodnoty, `soldFor` jde do výdělku).               */
+const SHELF=[['','📚 Mám ji doma'],['keep','💜 Nikdy neprodám'],['away','📤 Nemám ji u sebe'],['sold','💸 Prodáno']];
+const isPaper=b=>b.status==='Přečteno'&&b.source==='Fyzická kniha';
+const isSellable=b=>isPaper(b)&&b.shelf!=='away'&&b.shelf!=='sold';
 const sellable=()=>db.books.filter(isSellable);
 const kbLink=b=>'https://knihobot.cz/p/q/'+encodeURIComponent((b.title+' '+b.author).trim());
 function valueOf(b){
@@ -1796,45 +1828,118 @@ function valueOf(b){
   if(+b.price>0){const s=Math.round(b.price*KB_NEW);return {sell:s,pay:payoutOf(s),est:true};}
   return null;
 }
+/* Za kolik kniha byla: částka, nebo „dostala jsem" / „nepamatuju si" (počítá se jako 0). */
+const paidTxt=b=>b.priceHow==='gift'?'🎁 dárek':b.priceHow==='unknown'?'🤷 cena neznámá':+b.price>0?money(b.price):'';
+const paidKnown=b=>+b.price>0||!!b.priceHow;
+function togglePrice(){
+  const how=document.getElementById('i_priceHow').value, i=document.getElementById('i_price');
+  i.disabled=!!how;if(how)i.value='';
+  i.placeholder=how==='gift'?'dárek — počítá se 0':how==='unknown'?'nevím — počítá se 0':'';
+}
+/* řádek na dlaždici: kolik stála a kolik by za ni bylo; u prodané výdělek / ztráta.
+   Jen u fyzických knih, které jsou (nebo byly) tvoje.                              */
+function cashLine(b){
+  if(b.source!=='Fyzická kniha'||b.status==='Wishlist'||b.shelf==='away')return '';
+  if(b.shelf==='sold'){
+    const got=+b.soldFor||0;
+    if(!paidKnown(b))return `<div class="cash">💸 prodáno za <b>${money(got)}</b></div>`;
+    const d=got-(+b.price||0);
+    return `<div class="cash">💸 prodáno za <b>${money(got)}</b><br>${d>0?`<span class="up">vydělala jsi ${money(d)}</span>`:d<0?`<span class="down">prodělala jsi ${money(-d)}</span>`:'vyšlo to nastejno'}</div>`;
+  }
+  const v=valueOf(b), paid=paidTxt(b);
+  if(!paid&&!v)return '';
+  return `<div class="cash">${paid?(+b.price>0?'zaplaceno <b>'+paid+'</b>':paid):''}${paid&&v?'<br>':''}${v?`dostala bys <b>${v.est?'~ ':''}${money(v.pay)}</b>`:''}</div>`;
+}
+function toggleSold(){document.getElementById('fSoldFor').style.display=document.getElementById('i_shelf').value==='sold'?'':'none';}
+function valueBlock(b){
+  if(!isPaper(b))return '';
+  if(b.shelf==='sold')return `<div class="dblock"><h5>💸 Prodáno</h5><p>Za <b>${money(b.soldFor)}</b>${b.soldAt?` <span style="color:var(--muted)">· ${cz(b.soldAt)}</span>`:''}</p></div>`;
+  if(b.shelf==='away')return `<div class="dblock"><h5>📤 Nemám ji u sebe</h5><p style="color:var(--muted)">Do hodnoty knihovny se nepočítá.</p></div>`;
+  const v=valueOf(b), keep=b.shelf==='keep'?' <span style="color:var(--muted)">· 💜 nikdy neprodám</span>':'';
+  if(!v)return keep?`<div class="dblock"><h5>💎 Hodnota</h5><p>Zatím neoceněno${keep}</p></div>`:'';
+  return `<div class="dblock"><h5>💎 Hodnota</h5><p>Na Knihobotu ${v.est?'asi ':''}<b>${money(v.sell)}</b> · dostaneš ${v.est?'asi ':''}<b>${money(v.pay)}</b>${v.est?' <span class="vest">(odhad)</span>':(b.sellAt?` <span style="color:var(--muted)">· oceněno ${cz(b.sellAt)}</span>`:'')}${keep}</p></div>`;
+}
 let valSort='pay', valMode='all';
 function renderValue(){
-  const rows=sellable().map(b=>({b,v:valueOf(b)}));
-  const sum=f=>rows.reduce((s,r)=>s+(r.v?f(r.v):0),0);
+  const paper=db.books.filter(isPaper);
+  const rows=paper.filter(isSellable).map(b=>({b,v:valueOf(b)}));
+  const away=paper.filter(b=>b.shelf==='away').sort((a,b)=>a.title.localeCompare(b.title,'cs'));
+  const sold=paper.filter(b=>b.shelf==='sold').sort((a,b)=>String(b.soldAt||'').localeCompare(String(a.soldAt||''))||a.title.localeCompare(b.title,'cs'));
+  const sumPay=l=>l.reduce((s,r)=>s+(r.v?r.v.pay:0),0);
   const exact=rows.filter(r=>r.v&&!r.v.est).length, none=rows.filter(r=>!r.v).length;
-  const hasEst=rows.some(r=>r.v&&r.v.est);
-  const paid=rows.reduce((s,r)=>s+(+r.b.price||0),0), pay=sum(v=>v.pay);
+  const hasEst=rows.some(r=>r.v&&r.v.est), ap=hasEst?'≈ ':'';
+  const forSale=rows.filter(r=>r.b.shelf!=='keep'), keepN=rows.length-forSale.length;
+  const earned=sold.reduce((s,b)=>s+(+b.soldFor||0),0);
   document.getElementById('valStats').innerHTML=[
-    [(hasEst?'≈ ':'')+money(pay),'hodnota knihovny — dostaneš na ruku'],
-    [(hasEst?'≈ ':'')+money(sum(v=>v.sell)),'prodejní cena na Knihobotu'],
-    [exact+' / '+rows.length,'knih oceněno přesně'],
-    [money(paid),paid&&pay?`zaplaceno · vrátí se ti ${Math.round(pay/paid*100)} %`:'zaplaceno']
+    [ap+money(sumPay(rows)),'hodnota knihovny — dostala bys na ruku'],
+    [ap+money(sumPay(forSale)),keepN?`z toho na prodej · ${keepN} si necháváš 💜`:'z toho na prodej'],
+    [money(earned),`vyděláno prodejem · ${sold.length} ${sold.length===1?'kniha':sold.length>=2&&sold.length<=4?'knihy':'knih'}`],
+    [exact+' / '+rows.length,'knih oceněno přesně']
   ].map(([n,l])=>`<div class="stat"><div class="n" style="font-size:23px">${n}</div><div class="l">${l}</div></div>`).join('');
-  document.getElementById('valNote').innerHTML=!rows.length?'':
+  document.getElementById('valNote').innerHTML=!paper.length?'':
     (hasEst?'Čísla s <span class="vest">~</span> jsou odhad z ceny, za kterou jsi knihu koupila. Přesnou cenu doplníš přes <b>Ohodnotit knížky</b>. ':'')+
-    (none?`${none} ${none===1?'kniha nemá':'knih nemá'} ani kupní cenu, takže se zatím nepočítá. `:'')+
+    (none?`${none} ${none===1?'kniha nemá':'knih nemá'} žádnou cenu, takže se zatím nepočítá. `:'')+
     'Knihobot cenu neprodané knihy postupně snižuje, ber to jako horní odhad.';
   document.getElementById('valChips').innerHTML=[['pay','💰 Nejvíc dostanu'],['rating','⭐ Nejhůř hodnocené'],['title','🔤 Podle názvu']]
     .map(([k,l])=>`<button class="chip ${valSort===k?'on':''}" onclick="valSort='${k}';renderValue()">${l}</button>`).join('');
-  const pv=r=>r.v?r.v.pay:-1;
+  const pv=r=>r.v?r.v.pay:-1, kp=r=>r.b.shelf==='keep'?1:0;
   rows.sort(valSort==='title'?(a,b)=>a.b.title.localeCompare(b.b.title,'cs')
-    :valSort==='rating'?(a,b)=>((a.b.rating||9)-(b.b.rating||9))||pv(b)-pv(a)
+    :valSort==='rating'?(a,b)=>(kp(a)-kp(b))||((a.b.rating||9)-(b.b.rating||9))||pv(b)-pv(a)
     :(a,b)=>pv(b)-pv(a));
-  const cell=(v,k)=>v?`<span class="${v.est?'vest':''}">${v.est?'~ ':''}${money(v[k])}</span>`:'<span style="color:var(--muted)">—</span>';
-  document.getElementById('valList').innerHTML=rows.length?`<div class="tbl-wrap"><table style="min-width:620px">
-    <thead><tr><th>Kniha</th><th>Hodnocení</th><th>Zaplaceno</th><th>Na Knihobotu</th><th>Dostaneš</th><th></th></tr></thead>
+  const dash='<span style="color:var(--muted)">—</span>';
+  const cell=(v,k)=>v?`<span class="${v.est?'vest':''}">${v.est?'~ ':''}${money(v[k])}</span>`:dash;
+  const sel=b=>`<select class="vsel" onchange="setShelf(${b.id},this.value)" title="Kde kniha je">${SHELF.map(([k,l])=>`<option value="${k}"${(b.shelf||'')===k?' selected':''}>${l}</option>`).join('')}</select>`;
+  const name=b=>`<td style="cursor:pointer" onclick="showBook(${b.id})"><span style="font-weight:600">${esc(b.title)}</span><div style="font-size:11px;color:var(--muted)">${esc(b.author)}</div></td>`;
+  const stars=b=>`<td style="white-space:nowrap">${b.rating?'⭐'.repeat(b.rating):dash}</td>`;
+  document.getElementById('valList').innerHTML=rows.length||away.length?`<div class="tbl-wrap"><table style="min-width:760px">
+    <thead><tr><th>Kniha</th><th>Hodnocení</th><th>Zaplaceno</th><th>Na Knihobotu</th><th>Dostaneš</th><th>Kde je</th><th></th></tr></thead>
     <tbody>${rows.map(({b,v})=>`<tr>
-      <td style="cursor:pointer" onclick="showBook(${b.id})"><span style="font-weight:600">${esc(b.title)}</span><div style="font-size:11px;color:var(--muted)">${esc(b.author)}</div></td>
-      <td style="white-space:nowrap">${b.rating?'⭐'.repeat(b.rating):'<span style="color:var(--muted)">—</span>'}</td>
-      <td style="white-space:nowrap;color:var(--muted)">${+b.price?money(b.price):'—'}</td>
+      ${name(b)}${stars(b)}
+      <td style="white-space:nowrap;color:var(--muted)">${paidTxt(b)||'—'}</td>
       <td style="white-space:nowrap">${cell(v,'sell')}</td>
       <td style="white-space:nowrap;font-weight:600">${cell(v,'pay')}</td>
+      <td>${sel(b)}</td>
       <td style="white-space:nowrap"><a class="rowbtn" href="${esc(kbLink(b))}" target="_blank" rel="noopener" title="Najít na Knihobotu" style="text-decoration:none">🔎</a><button class="rowbtn" onclick="openValue(${b.id})" title="Zadat cenu">✎</button></td>
+    </tr>`).join('')}${away.map(b=>`<tr class="vaway">
+      ${name(b)}${stars(b)}<td>${dash}</td><td>${dash}</td><td>${dash}</td>
+      <td>${sel(b)}</td><td></td>
     </tr>`).join('')}</tbody></table></div>`
-    :'<div class="panel" style="text-align:center;color:var(--muted)">Zatím tu nic není — hodnota se počítá z knih se stavem <b>Přečteno</b> a zdrojem <b>Fyzická kniha</b>.</div>';
+    :(sold.length?'':'<div class="panel" style="text-align:center;color:var(--muted)">Zatím tu nic není — hodnota se počítá z knih se stavem <b>Přečteno</b> a zdrojem <b>Fyzická kniha</b>.</div>');
+  document.getElementById('valSold').innerHTML=sold.length?`<h3 class="vh">💸 Prodáno — vyděláno ${money(earned)}</h3>
+    <div class="tbl-wrap"><table style="min-width:520px">
+    <thead><tr><th>Kniha</th><th>Zaplaceno</th><th>Prodáno za</th><th>Kdy</th></tr></thead>
+    <tbody>${sold.map(b=>`<tr>${name(b)}
+      <td style="white-space:nowrap;color:var(--muted)">${paidTxt(b)||'—'}</td>
+      <td style="white-space:nowrap;font-weight:600">${money(b.soldFor)}</td>
+      <td style="white-space:nowrap;color:var(--muted)">${b.soldAt?cz(b.soldAt):'—'}</td></tr>`).join('')}</tbody></table></div>`:'';
+}
+/* přepnutí „kde kniha je" přímo ze seznamu; prodej se nejdřív zeptá na částku */
+function setShelf(id,v){
+  const b=db.books.find(x=>x.id===id);if(!b)return;
+  if(v==='sold'){openSold(id);return;}
+  b.shelf=v;save();renderValue();
+  toast(v==='keep'?'Zůstává s tebou 💜':v==='away'?'Nepočítá se do hodnoty':'Zpátky v knihovně ✦');
+}
+let soldId=null;
+function openSold(id){
+  const b=db.books.find(x=>x.id===id);if(!b)return;
+  soldId=id;
+  document.getElementById('soldTitle').innerHTML=`<b>${esc(b.title)}</b> <span style="color:var(--muted)">· ${esc(b.author)}</span>`;
+  const v=valueOf(b);
+  document.getElementById('soldFor').value=v&&!v.est?v.pay:'';
+  open_('mSold');document.getElementById('soldFor').focus();
+}
+function closeSold(){soldId=null;close_('mSold');renderValue();}
+function saveSold(){
+  const b=db.books.find(x=>x.id===soldId), n=+document.getElementById('soldFor').value;
+  if(!b)return closeSold();
+  if(!(n>=0)||document.getElementById('soldFor').value===''){toast('Napiš, kolik jsi dostala');return;}
+  b.shelf='sold';b.soldFor=Math.round(n);b.soldAt=today();
+  save();soldId=null;close_('mSold');render();toast('Prodáno ✦ '+money(b.soldFor));
 }
 /* okno pro zadávání cen; `focusId` = kniha, na kterou se má rovnou skočit */
 function openValue(focusId){
-  if(!sellable().length){toast('Nemáš žádnou přečtenou fyzickou knihu');return;}
+  if(!sellable().length){toast('Není co oceňovat');return;}
   valDraft={};
   const bs=sellable(), priced=bs.filter(b=>+b.sell>0).length;
   valMode=!focusId&&priced&&priced<bs.length?'todo':'all';
@@ -1851,7 +1956,7 @@ function drawValueRows(){
   document.getElementById('valRows').innerHTML=list.map(b=>{
     const s=valDraft[b.id]!==undefined?valDraft[b.id]:(+b.sell||0);
     return `<div class="vrow">
-      <div class="vt"><b>${esc(b.title)}</b><small>${esc(b.author)}${+b.price?' · koupeno za '+money(b.price):''} · <a class="alink" href="${esc(kbLink(b))}" target="_blank" rel="noopener">Najít na Knihobotu ↗</a></small></div>
+      <div class="vt"><b>${esc(b.title)}${b.shelf==='keep'?' 💜':''}</b><small>${esc(b.author)}${+b.price?' · koupeno za '+money(b.price):b.priceHow?' · '+paidTxt(b):''} · <a class="alink" href="${esc(kbLink(b))}" target="_blank" rel="noopener">Najít na Knihobotu ↗</a></small></div>
       <div><label>Prodává se za</label><input type="number" min="0" step="1" inputmode="numeric" id="vs_${b.id}" data-id="${b.id}" value="${s||''}" oninput="valIn(${b.id},'s')"></div>
       <div><label>Dostanu</label><input type="number" min="0" step="1" inputmode="numeric" id="vp_${b.id}" value="${s?payoutOf(s):''}" oninput="valIn(${b.id},'p')"></div>
     </div>`;}).join('')||'<p style="color:var(--muted);font-size:13px;padding:14px 0">Všechno je oceněné ✦</p>';
@@ -1937,7 +2042,9 @@ function openBook(id){
   document.getElementById('seriesHint').textContent='';
   document.getElementById('dupeWarn').style.display='none';
   set('lang',b?.lang||'Čeština');set('status',b?.status||'K přečtení');
-set('pages',b?.pages);set('page',b?.page);set('price',b?.price);set('sell',b?.sell||'');
+set('pages',b?.pages);set('page',b?.page);set('price',b?.price);set('sell',b?.sell||'');set('priceHow',b?.priceHow||'');togglePrice();
+  document.getElementById('i_shelf').innerHTML=SHELF.map(([k,l])=>`<option value="${k}">${l}</option>`).join('');
+  set('shelf',b?.shelf||'');set('soldFor',b?.soldFor||'');toggleSold();
   set('start',b?.start);set('finish',b?.finish);set('series',b?.series);set('num',b?.num);
   set('cover',b?.cover);set('summary',b?.summary);set('review',b?.review);set('quote',b?.quote);
   set('notes',b?.notes);
@@ -2050,12 +2157,13 @@ function saveBook(){
     source:g('source'),lang:g('lang'),
     tags:formTags.slice(),status:g('status'),
     rating:formRating,spice:formSpice,
-    pages:+g('pages')||0,page:+g('page')||0,price:+g('price')||0,
+    pages:+g('pages')||0,page:+g('page')||0,price:g('priceHow')?0:(+g('price')||0),priceHow:g('priceHow'),
     start:g('start'),finish:g('finish'),series:g('series'),num:+g('num')||0,
     cover:g('cover'),summary:g('summary'),review:g('review'),quote:g('quote'),
     chars:formChars.slice(),notes:g('notes'),
-    sell:+g('sell')||0
+    sell:+g('sell')||0,shelf:g('shelf')
   };
+  if(rec.shelf==='sold'){rec.soldFor=+g('soldFor')||0;rec.soldAt=(old&&old.shelf==='sold'&&old.soldAt)||today();}
   if(rec.sell)rec.sellAt=(old&&+old.sell===rec.sell&&old.sellAt)||today();
   /* datum dokončení nedosazujeme — prázdné znamená „přečteno kdysi dávno"
      a taková kniha se pak nepočítá do letošního cíle */
@@ -2095,9 +2203,9 @@ function showBook(id){
         <small style="color:var(--muted)">${isAudio(b)?fmtLen(b,b.page||0)+' z '+fmtLen(b,b.pages):(b.page||0)+' / '+b.pages+' stran'} · ${pct}%</small></div>`:''}
       <div style="display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:8px">
         ${b.start?`<span>Začato ${cz(b.start)}</span>`:''}${b.finish?`<span>Dokončeno ${cz(b.finish)}</span>`:''}
-        ${days!==null?`<span>${days} dní čtení</span>`:''}${+b.price?`<span>${money(b.price)}</span>`:''}
+        ${days!==null?`<span>${days} dní čtení</span>`:''}${paidTxt(b)?`<span>${paidTxt(b)}</span>`:''}
       </div>
-      ${isSellable(b)&&valueOf(b)?(v=>`<div class="dblock"><h5>💎 Hodnota</h5><p>Na Knihobotu ${v.est?'asi ':''}<b>${money(v.sell)}</b> · dostaneš ${v.est?'asi ':''}<b>${money(v.pay)}</b>${v.est?' <span class="vest">(odhad)</span>':(b.sellAt?` <span style="color:var(--muted)">· oceněno ${cz(b.sellAt)}</span>`:'')}</p></div>`)(valueOf(b)):''}
+      ${valueBlock(b)}
       ${blk('Shrnutí',b.summary)}${blk('Moje recenze',b.review)}
       ${b.quote?`<div class="dblock"><h5>Oblíbená citace</h5><blockquote>${esc(b.quote)}</blockquote></div>`:''}
       ${(b.chars||[]).length?`<div class="dblock"><h5>Postavy</h5><div style="display:flex;gap:5px;flex-wrap:wrap">${(b.chars||[]).map(n=>`<span class="tag" style="background:var(--accent2)22;color:var(--accent);cursor:pointer;background:${'var(--bg2)'}" onclick="openName('${esc(n).replace(/'/g,"\\'")}')">🧑 ${esc(n)}</span>`).join('')}</div></div>`:''}
